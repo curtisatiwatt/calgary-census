@@ -349,6 +349,35 @@ test('the camera travels to a searched community and arrives where a link lands'
   await linked.close();
 });
 
+test('visitors who ask for less motion get every change in one step', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openMap(page, '?groups=south_asian,chinese');
+  const frames = eachFrame(
+    page,
+    () => ({
+      moving: document.querySelectorAll('[data-leaving], .leaving-dim, .map-travelling, .glide-highlight').length,
+      maps: [...document.querySelectorAll('.map-view')].filter(view => getComputedStyle(view).display !== 'none')
+        .length,
+      width: Math.round(
+        document.querySelector('.map-view:not([hidden]) path[data-community="CRA"]')?.getBoundingClientRect().width ??
+          0,
+      ),
+    }),
+    3500,
+  );
+  // A flight, an exit and a view change, all of which would otherwise take a moment.
+  await page.locator('#search').fill('cranston');
+  await page.locator('#search').press('Enter');
+  await expect(page.locator('#community-name')).toHaveText('Cranston');
+  await page.locator(isMobile ? '#mobile-sheet-close' : '#desktop-detail-close').click();
+  await switchView(page, isMobile, 'distribution');
+  const seen = await frames;
+  expect(Math.max(...seen.map(frame => frame.moving))).toBe(0);
+  expect(Math.max(...seen.map(frame => frame.maps))).toBe(1);
+  // The camera is at the city view, then at Cranston: no sizes in between (0 while the maps swap).
+  expect(new Set(seen.map(frame => frame.width).filter(Boolean)).size).toBeLessThanOrEqual(2);
+});
+
 test('both views share one camera, also when the comparison map is shown again', async ({ page, isMobile }) => {
   await openMap(page, '?groups=chinese');
   // Create the comparison map at the city view, then go back and zoom to a community.
