@@ -311,6 +311,29 @@
   .viewbar .view-tabs button.active {
     font-weight: 650;
   }
+  /* Controls that belong to one view leave and return with a short fade instead of a cut.
+     Only here in the rail: in the phone menu they would fade every time the menu is drawn. */
+  .viewbar .view-controls > #income-control,
+  .viewbar .view-controls > #layers-button {
+    transition:
+      background-color var(--motion-quick) ease,
+      color var(--motion-quick) ease,
+      border-color var(--motion-quick) ease,
+      box-shadow var(--motion-quick) ease,
+      opacity var(--motion-quick) ease,
+      transform 100ms ease,
+      display var(--motion-quick) allow-discrete;
+  }
+  .viewbar .view-controls > #income-control[hidden],
+  .viewbar .view-controls > #layers-button[hidden] {
+    opacity: 0;
+  }
+  @starting-style {
+    .viewbar .view-controls > #income-control,
+    .viewbar .view-controls > #layers-button {
+      opacity: 0;
+    }
+  }
   .viewbar button:focus-visible,
   .viewbar #income-control:focus-within {
     outline: 3px solid var(--accent);
