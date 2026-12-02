@@ -1010,7 +1010,12 @@ function selectCommunity(code, zoom = true, expand = true) {
     const centroid = state.byCode.get(code).properties.centroid;
     const context = activeContexts()[0];
     if (centroid && context)
-      context.map.panInside([centroid[1], centroid[0]], { ...fitPadding(context.map), animate: false });
+      context.map.panInside([centroid[1], centroid[0]], {
+        ...fitPadding(context.map),
+        // The map slides aside in step with the panel that is opening over it.
+        animate: cameraTravels(),
+        duration: 0.25,
+      });
   }
   if (expand) $('announcer').textContent = t('announce.selected', { name: state.byCode.get(code).properties.name });
   if (expand) writeUrlState();
