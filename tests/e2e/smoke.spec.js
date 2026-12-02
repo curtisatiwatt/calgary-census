@@ -57,6 +57,27 @@ async function setLayer(page, isMobile, layer, on) {
   await expect(page.locator('#layers-panel')).toBeHidden();
 }
 
+/**
+ * Watch the page for `ms`, reading `probe` (run in the page) on every frame. Start it before the
+ * action under test and await it afterwards: it resolves to every value seen, in order.
+ */
+function eachFrame(page, probe, ms = 1500) {
+  return page.evaluate(
+    ([source, duration]) =>
+      new Promise(resolve => {
+        const read = new Function(`return (${source})()`);
+        const seen = [];
+        const start = performance.now();
+        (function tick() {
+          seen.push(read());
+          if (performance.now() - start < duration) requestAnimationFrame(tick);
+          else resolve(seen);
+        })();
+      }),
+    [probe.toString(), ms],
+  );
+}
+
 /** Change the language or appearance select (`language-preference` / `theme-preference`). */
 async function setPreference(page, isMobile, id, value) {
   await openMenu(page, isMobile);
@@ -246,6 +267,21 @@ test('groups, compare view and URL state work together', async ({ page, isMobile
   await copy.goto(url);
   await expect(copy.locator('#comparison-select option:checked')).toHaveText('Chinese');
   await expect(copy.locator('#community-name')).toHaveText('Aspen Woods');
+});
+
+test('switching view fades one map into the other and ends with a single map', async ({ page, isMobile }) => {
+  await openMap(page, '?groups=south_asian,chinese');
+  const frames = eachFrame(
+    page,
+    () => [...document.querySelectorAll('.map-view')].filter(view => getComputedStyle(view).display !== 'none').length,
+    2000,
+  );
+  await switchView(page, isMobile, 'distribution');
+  const drawn = await frames;
+  // For a few frames both maps are drawn, the outgoing one fading above the incoming one.
+  expect(drawn.filter(count => count === 2).length).toBeGreaterThan(2);
+  expect(drawn.at(-1)).toBe(1);
+  await expect(page.locator('#composition-view')).toBeHidden();
 });
 
 test('both views share one camera, also when the comparison map is shown again', async ({ page, isMobile }) => {

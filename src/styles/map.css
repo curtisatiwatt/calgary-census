@@ -7,6 +7,17 @@
 .map-view {
   position: absolute;
   inset: 0;
+  /* Switching view: both maps hold the same camera, so the outgoing one stays on top and fades
+     away over the incoming one, and only the colouring is seen to change. */
+  transition:
+    opacity 220ms ease,
+    display 220ms allow-discrete;
+}
+.map-view[hidden] {
+  opacity: 0;
+  /* Above every pane of the incoming map, below the buttons and notes that float over both. */
+  z-index: 850;
+  pointer-events: none;
 }
 .map-canvas {
   position: absolute;
