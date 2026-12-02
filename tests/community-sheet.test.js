@@ -59,6 +59,12 @@ function sheetFixture(t, isMobile = true) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
       this.listeners.get(type).push(fn);
     }
+    removeEventListener(type, fn) {
+      this.listeners.set(
+        type,
+        (this.listeners.get(type) || []).filter(listener => listener !== fn),
+      );
+    }
     fire(type, event = {}) {
       for (const fn of this.listeners.get(type) || []) fn({ type, target: this, currentTarget: this, ...event });
     }
@@ -280,6 +286,39 @@ test('closing during a captured gesture releases it and ignores its late pointer
   s.header.fire('pointerup', { pointerId: 7, clientY: 300, timeStamp: 70 });
   assert.equal(s.controller.getState(), 'closed');
   assert.equal(s.controller.getTargetInset(), 0);
+});
+
+test('a closed sheet keeps its height and arrangement while it slides away', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const s = sheetFixture(t);
+  // The fixture's styles know nothing of exits; on a phone the sheet has one.
+  const plain = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = node => ({
+    ...plain(node),
+    display: 'block',
+    animationName: 'sheet-away',
+    animationDuration: '0.2s',
+  });
+  s.controller.open('half');
+  s.controller.close();
+  assert.equal(s.controller.getState(), 'closed', 'closing itself is immediate');
+  assert.equal(s.controller.getTargetInset(), 0);
+  assert.equal(s.sidebar.getAttribute('data-leaving'), 'open');
+  assert.equal(s.sidebar.style.getPropertyValue('--leaving-height'), '426px');
+  assert.equal(s.sidebar.classList.contains('collapsed'), false, 'the details stay laid out as they were');
+  // Opened again before it has gone, it is simply open.
+  s.controller.open('peek');
+  assert.equal(s.sidebar.getAttribute('data-leaving'), null);
+  assert.equal(s.sidebar.classList.contains('collapsed'), true);
+  // Closed from the summary, it slides away as the summary.
+  s.controller.close();
+  assert.equal(s.sidebar.getAttribute('data-leaving'), 'peek');
+  assert.equal(s.sidebar.classList.contains('collapsed'), true);
+  // A refresh while it leaves does not start the exit again, and the clock ends it.
+  s.controller.refresh();
+  assert.equal(s.sidebar.getAttribute('data-leaving'), 'peek');
+  t.mock.timers.tick(300);
+  assert.equal(s.sidebar.getAttribute('data-leaving'), null);
 });
 
 test('desktop visibility belongs to the desktop shell after one mobile cleanup', t => {

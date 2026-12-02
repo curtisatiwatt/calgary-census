@@ -1,4 +1,5 @@
 import { addTranslations, t } from './i18n.js';
+import { leave, settle } from './leaving.js';
 import { clampSheetHeight, releaseSheetSnap, sheetHeights, stepSheetSnap } from './community-sheet-utils.js';
 
 addTranslations({
@@ -78,10 +79,14 @@ export function initCommunitySheet({ onChange = () => {}, onClose = () => {} } =
   }
 
   function apply() {
+    const shown = sidebar.dataset.sheetSnap;
+    const closing = mobile.matches && snap === 'closed' && shown && shown !== 'closed';
+    const height = closing ? sidebar.getBoundingClientRect().height : 0;
     sidebar.dataset.sheetSnap = snap;
     if (mobile.matches) {
       mobileApplied = true;
-      sidebar.classList.toggle('collapsed', snap === 'peek' || snap === 'closed');
+      // A closed sheet keeps the arrangement it had, so it can slide away looking as it did.
+      if (snap !== 'closed') sidebar.classList.toggle('collapsed', snap === 'peek');
       sidebar.classList.remove('sheet-dragging');
       if (snap !== 'closed') measure();
       sidebar.style.setProperty('--community-sheet-height', `${snap === 'closed' ? 0 : heights[snap]}px`);
@@ -89,6 +94,10 @@ export function initCommunitySheet({ onChange = () => {}, onClose = () => {} } =
       if (snap === 'closed') sidebar.setAttribute('aria-hidden', 'true');
       else sidebar.removeAttribute('aria-hidden');
       content.inert = snap === 'peek' || snap === 'closed';
+      if (closing && height) {
+        sidebar.style.setProperty('--leaving-height', `${height}px`);
+        leave(sidebar, shown === 'peek' ? 'peek' : 'open');
+      } else if (snap !== 'closed') settle(sidebar);
     } else if (mobileApplied) {
       // The desktop shell owns visibility there. Clean up our mobile state once,
       // then leave its ARIA, inert state and collapsed class alone on refresh.

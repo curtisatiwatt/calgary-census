@@ -1148,6 +1148,11 @@ dialog[open]::backdrop {
     transform: translateX(18px);
   }
 }
+@keyframes sheet-away {
+  to {
+    transform: translateY(100%);
+  }
+}
 /* Something inside a leaving surface that was hidden in the same step stays as it was until the surface is gone. */
 @keyframes leaving-hold {
   to {

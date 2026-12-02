@@ -1516,6 +1516,19 @@
     visibility: hidden;
     pointer-events: none;
   }
+  /* A sheet that was just closed slides away at the height it had (see community-sheet.js). */
+  .sidebar[data-sheet-snap='closed'][data-leaving] {
+    display: block;
+    height: var(--leaving-height);
+    max-height: none;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    box-shadow: 0 -2px 12px #25262a20;
+    z-index: 2300;
+    transform: none;
+    visibility: visible;
+    animation: sheet-away 200ms var(--ease-in) forwards;
+  }
   .sidebar[data-sheet-snap] .detail-panel,
   .sidebar[data-sheet-snap].collapsed .detail-panel {
     display: flex;
@@ -1632,7 +1645,7 @@
     color: var(--mobile-muted);
   }
   .sidebar[data-sheet-snap='peek'] .community-meta,
-  .sidebar[data-sheet-snap='closed'] .community-meta {
+  .sidebar[data-sheet-snap='closed']:not([data-leaving='open']) .community-meta {
     display: none;
   }
   .sidebar[data-sheet-snap] #detail-body {
@@ -1651,7 +1664,7 @@
     touch-action: none;
   }
   .sidebar[data-sheet-snap='peek']:not(.sheet-dragging) #detail-body,
-  .sidebar[data-sheet-snap='closed'] #detail-body {
+  .sidebar[data-sheet-snap='closed']:not([data-leaving='open']) #detail-body {
     display: none;
   }
   .sidebar.sheet-dragging {
