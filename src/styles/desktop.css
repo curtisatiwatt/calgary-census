@@ -541,6 +541,12 @@
     flex-direction: column;
     animation: fade-in var(--motion-surface) ease;
   }
+  /* Closing the details leaves their content as it was, so the card fades as a whole. */
+  .sidebar[data-leaving] {
+    display: flex;
+    flex-direction: column;
+    animation: fade-out var(--motion-exit) var(--ease-in) forwards;
+  }
   .sidebar .detail-panel,
   .sidebar.collapsed .detail-panel {
     display: flex;

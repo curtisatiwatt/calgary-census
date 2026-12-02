@@ -1,4 +1,5 @@
 import { addTranslations, t } from './i18n.js';
+import { leave, settle } from './leaving.js';
 
 addTranslations({
   展开菜单: 'Expand menu',
@@ -128,9 +129,13 @@ export function initDesktopUI({ onLayoutChange = () => {}, onClose = null } = {}
 
   function refresh() {
     const active = desktop.matches;
+    const wasOpen = document.body.classList.contains('desktop-details-open');
     document.body.classList.toggle('desktop-map-ui', active);
     document.body.classList.toggle('desktop-menu-expanded', active && expanded);
     document.body.classList.toggle('desktop-details-open', active && detailsOpen);
+    // The card that was just closed fades out; opened again, it is simply there.
+    if (active && wasOpen && !detailsOpen) leave(sidebar);
+    else if (active && detailsOpen) settle(sidebar);
     if (active) {
       appliedDesktop = true;
       for (const node of railItems) if (node.parentNode !== footer) footer.append(node);
