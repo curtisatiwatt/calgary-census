@@ -147,12 +147,20 @@ function toggleLayers(open) {
   mobileUI?.refresh();
 }
 
+/**
+ * Where a map's camera is or, while it travels, where it is headed. Whatever keeps or shares the
+ * camera (a resize, the other view, the address) uses this, so a flight overtaken by one of them
+ * ends at its destination instead of being left part of the way there.
+ */
+function cameraOf(context) {
+  return context.flight?.to ?? { center: context.map.getCenter(), zoom: context.map.getZoom() };
+}
+
 function resizeMapsKeepingView() {
   const contexts = activeContexts();
   const current = contexts[0];
   if (!current?.map._loaded) return;
-  const center = current.map.getCenter();
-  const zoom = current.map.getZoom();
+  const { center, zoom } = cameraOf(current);
   cancelAnimationFrame(syncFrame);
   syncFrame = null;
   syncing = true;
@@ -627,7 +635,9 @@ function createMap(element, groupId = null) {
   });
   map.on('moveend', () => endFlight(context));
   map.on('zoomstart', () => {
-    if (!syncing) state.wholeCity = false;
+    if (syncing) return;
+    state.wholeCity = false;
+    endFlight(context);
   });
   map.on('move', () => {
     if (syncing || !activeContexts().includes(context)) return;
@@ -774,8 +784,7 @@ function renderComparisonBasemap(context) {
 function syncMaps(source) {
   if (!state.contexts.includes(source) || !activeContexts().includes(source) || !source.map._loaded || syncing) return;
   syncing = true;
-  const center = source.map.getCenter();
-  const zoom = source.map.getZoom();
+  const { center, zoom } = cameraOf(source);
   state.view = { center: [center.lat, center.lng], zoom };
   for (const context of activeContexts()) if (context !== source) context.map.setView(center, zoom, { animate: false });
   syncing = false;
@@ -859,6 +868,15 @@ function travelSeconds(map, center, zoom) {
   return Math.min(0.6, 0.3 + 0.1 * distance + 0.06 * Math.abs(zoom - map.getZoom()));
 }
 
+/** The camera that frames `bounds` within the padding, worked out the way Leaflet's own fitBounds does. */
+function framing(map, bounds, options) {
+  const topLeft = L.point(options.paddingTopLeft || [0, 0]);
+  const bottomRight = L.point(options.paddingBottomRight || [0, 0]);
+  const zoom = Math.min(options.maxZoom ?? Infinity, map.getBoundsZoom(bounds, false, topLeft.add(bottomRight)));
+  const middle = map.project(bounds.getSouthWest(), zoom).add(map.project(bounds.getNorthEast(), zoom)).divideBy(2);
+  return { center: map.unproject(middle.add(bottomRight.subtract(topLeft).divideBy(2)), zoom), zoom };
+}
+
 /**
  * Take a map's camera to `bounds`: in one step, or as a short flight when `travel` is set.
  * A flight ends with the same events as a jump, so the map's own handlers redraw the overlays.
@@ -866,14 +884,12 @@ function travelSeconds(map, center, zoom) {
 function frameBounds(context, bounds, options, travel) {
   const map = context.map;
   if (travel && cameraTravels()) {
-    const padding = L.point(options.paddingTopLeft || [0, 0]).add(options.paddingBottomRight || [0, 0]);
-    const zoom = Math.min(options.maxZoom ?? Infinity, map.getBoundsZoom(bounds, false, padding));
+    const to = framing(map, bounds, options);
     const here = map.project(map.getCenter(), map.getZoom());
-    const far =
-      here.distanceTo(map.project(bounds.getCenter(), map.getZoom())) > 2 || Math.abs(zoom - map.getZoom()) > 0.01;
+    const far = here.distanceTo(map.project(to.center, map.getZoom())) > 2 || Math.abs(to.zoom - map.getZoom()) > 0.01;
     if (far) {
-      beginFlight(context);
-      map.flyToBounds(bounds, { ...options, duration: travelSeconds(map, bounds.getCenter(), zoom) });
+      beginFlight(context, to);
+      map.flyTo(to.center, to.zoom, { duration: travelSeconds(map, to.center, to.zoom) });
       return;
     }
   }
@@ -885,8 +901,8 @@ function frameBounds(context, bounds, options, travel) {
  * the camera pulls back or travels on. While a flight lasts, the map is redrawn each time the view
  * has left what was drawn, and rings and names step back until the ones for the new view arrive.
  */
-function beginFlight(context) {
-  context.flight = { drawn: context.map.getBounds().pad(0.08), next: performance.now() + 90 };
+function beginFlight(context, to) {
+  context.flight = { to, drawn: context.map.getBounds().pad(0.08), next: performance.now() + 90 };
   context.map.getContainer().classList.add('map-travelling');
 }
 function keepDrawn(context) {

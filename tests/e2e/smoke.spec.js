@@ -349,6 +349,54 @@ test('the camera travels to a searched community and arrives where a link lands'
   await linked.close();
 });
 
+/** Poll a community's box until it is large and has stopped moving: the camera has arrived. */
+async function arrived(page, code) {
+  const place = () => page.locator(`.map-view:not([hidden]) path[data-community="${code}"]`).boundingBox();
+  let last;
+  await expect
+    .poll(async () => {
+      const previous = last;
+      last = await place();
+      return Boolean(previous && last) && last.width > 100 && previous.x === last.x && previous.width === last.width;
+    })
+    .toBe(true);
+  return last;
+}
+
+test('a flight still ends at its community when the window changes size on the way', async ({ page }) => {
+  const size = page.viewportSize();
+  // An on-screen keyboard leaving, or a window being resized, lands in the middle of the flight.
+  const searchThenResize = async target => {
+    await openMap(target);
+    await target.locator('#search').fill('beltline');
+    await target.locator('#search').press('Enter');
+    await target.setViewportSize({ width: size.width, height: size.height - 120 });
+    return arrived(target, 'BLN');
+  };
+  const flown = await searchThenResize(page);
+  await expect(page.locator('.map-travelling')).toHaveCount(0);
+  // The same steps without motion jump there first and are resized after: both end with the same framing.
+  const jumping = await page.context().newPage();
+  await jumping.setViewportSize(size);
+  await jumping.emulateMedia({ reducedMotion: 'reduce' });
+  const jumped = await searchThenResize(jumping);
+  for (const side of ['x', 'y', 'width', 'height']) expect(Math.abs(flown[side] - jumped[side])).toBeLessThan(2);
+  await jumping.close();
+});
+
+test('a view switched in mid-flight opens where the flight was going', async ({ page, isMobile }) => {
+  await openMap(page, '?groups=chinese');
+  await page.locator('#search').fill('beltline');
+  await page.locator('#search').press('Enter');
+  // The other map takes the shared camera: that is the destination, not wherever the flight had got to.
+  await switchView(page, isMobile, 'distribution');
+  const compared = await arrived(page, 'BLN');
+  await switchView(page, isMobile, 'composition');
+  const composed = await arrived(page, 'BLN');
+  expect(Math.abs(compared.x - composed.x) + Math.abs(compared.width - composed.width)).toBeLessThan(4);
+  await expect(page.locator('.map-travelling')).toHaveCount(0);
+});
+
 test('visitors who ask for less motion get every change in one step', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openMap(page, '?groups=south_asian,chinese');
@@ -387,15 +435,8 @@ test('both views share one camera, also when the comparison map is shown again',
   await page.locator('#search').press('Enter');
   await expect(page).toHaveURL(/#BLN/);
   const place = () => page.locator('.map-view:not([hidden]) path[data-community="BLN"]').boundingBox();
-  // The camera travels to the community: measure once it has arrived and stopped.
-  let zoomed;
-  await expect
-    .poll(async () => {
-      const previous = zoomed;
-      zoomed = await place();
-      return Boolean(previous) && zoomed.width > 100 && previous.x === zoomed.x && previous.width === zoomed.width;
-    })
-    .toBe(true);
+  // The camera travels to the community: measure once it has arrived.
+  const zoomed = await arrived(page, 'BLN');
   // Leaflet rounds each map's origin to whole pixels, so allow a pixel either way.
   const drift = async () => {
     const box = await place();
