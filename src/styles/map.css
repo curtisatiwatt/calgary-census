@@ -1022,7 +1022,7 @@ html[data-theme='dark'] .loading-overlay {
   }
 }
 /* Shared navigation: one menu model, with a right drawer on small screens. */
-#mobile-legend-dialog[open] {
+#mobile-legend-dialog:is([open], [data-leaving]) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1101,7 +1101,7 @@ html[data-theme='dark'] .loading-overlay {
   .sidebar:not([data-sheet-snap='closed']) ~ .map-workspace #mobile-legend-button {
     bottom: calc(var(--mobile-sheet-height) + 12px);
   }
-  #mobile-legend-dialog[open] {
+  #mobile-legend-dialog:is([open], [data-leaving]) {
     width: calc(100vw - 24px);
     height: auto;
     inset: auto 12px max(12px, env(safe-area-inset-bottom));
@@ -1130,7 +1130,7 @@ html[data-theme='dark'] .loading-overlay {
   }
   /* Persistent, non-modal legend card at the map's bottom-left. On a narrow
      window it shrinks rather than reach the City and zoom buttons opposite. */
-  #mobile-legend-dialog[open] {
+  #mobile-legend-dialog:is([open], [data-leaving]) {
     display: block;
     position: fixed;
     inset: auto auto 28px var(--legend-left);
@@ -1147,6 +1147,9 @@ html[data-theme='dark'] .loading-overlay {
     color: var(--desktop-text);
     box-shadow: var(--desktop-shadow);
     animation: fade-in var(--motion-surface) ease;
+  }
+  #mobile-legend-dialog[data-leaving] {
+    animation: fade-out var(--motion-exit) var(--ease-in) forwards;
   }
   #mobile-legend-dialog .dialog-nav {
     display: flex;

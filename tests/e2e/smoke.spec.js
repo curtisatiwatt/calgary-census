@@ -284,6 +284,48 @@ test('switching view fades one map into the other and ends with a single map', a
   await expect(page.locator('#composition-view')).toBeHidden();
 });
 
+test('a closed panel fades out where it stood and is then gone', async ({ page, isMobile }) => {
+  await openMap(page);
+  await openMenu(page, isMobile);
+  await page.locator('#groups-button').click();
+  // The groups are a panel beside the rail on desktop and a modal sheet on a phone.
+  const id = isMobile ? 'mobile-filter-dialog' : 'groups-panel';
+  const surface = page.locator(`#${id}`);
+  await expect(surface).toBeVisible();
+  // Measure it once it has finished arriving.
+  await surface.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+  const open = await surface.boundingBox();
+  const frames = eachFrame(
+    page,
+    () => {
+      const node = document.querySelector('[data-leaving]:is(#groups-panel, #mobile-filter-dialog)');
+      const box = node?.getBoundingClientRect();
+      return {
+        leaving: Boolean(node),
+        left: box ? Math.round(box.x) : null,
+        width: box ? Math.round(box.width) : null,
+        opacity: node ? Number(getComputedStyle(node).opacity) : null,
+        dims: document.querySelectorAll('.leaving-dim').length,
+      };
+    },
+    1200,
+  );
+  await page.locator('#close-groups').click();
+  const seen = await frames;
+  const exit = seen.filter(frame => frame.leaving);
+  expect(exit.length).toBeGreaterThan(3);
+  // It leaves from exactly where it was, and fades as it goes.
+  expect(exit[0].left).toBe(Math.round(open.x));
+  expect(exit[0].width).toBe(Math.round(open.width));
+  expect(exit.at(-1).opacity).toBeLessThan(exit[0].opacity);
+  // A modal sheet's dimmed surround fades with it; a panel beside the rail has none.
+  expect(Math.max(...seen.map(frame => frame.dims))).toBe(isMobile ? 1 : 0);
+  expect(seen.at(-1)).toEqual({ leaving: false, left: null, width: null, opacity: null, dims: 0 });
+  await expect(surface).toBeHidden();
+  // Closing is as immediate as before for everything else: the control says so at once.
+  await expect(page.locator('#groups-button')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('both views share one camera, also when the comparison map is shown again', async ({ page, isMobile }) => {
   await openMap(page, '?groups=chinese');
   // Create the comparison map at the city view, then go back and zoom to a community.

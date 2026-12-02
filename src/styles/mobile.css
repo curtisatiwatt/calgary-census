@@ -778,7 +778,7 @@
     line-height: 1.5;
   }
   /* Native dialogs provide focus containment, Escape, and accessible close actions. */
-  .mobile-sheet[open] {
+  .mobile-sheet:is([open], [data-leaving]) {
     position: fixed;
     inset: auto 0 0;
     margin: 0;
@@ -852,7 +852,7 @@
     background: transparent;
     color: var(--mobile-ink);
   }
-  #mobile-filter-dialog[open] {
+  #mobile-filter-dialog:is([open], [data-leaving]) {
     max-height: 85dvh;
   }
   .mobile-sheet .groups-panel,
@@ -1002,10 +1002,10 @@
   .mobile-extra-large .sidebar.collapsed .collapsed-summary {
     display: none;
   }
-  .mobile-sheet[open],
-  #mobile-more-dialog[open],
-  #mobile-legend-dialog[open],
-  #mobile-filter-dialog[open] {
+  .mobile-sheet:is([open], [data-leaving]),
+  #mobile-more-dialog:is([open], [data-leaving]),
+  #mobile-legend-dialog:is([open], [data-leaving]),
+  #mobile-filter-dialog:is([open], [data-leaving]) {
     display: flex;
     flex-direction: column;
     max-height: 85dvh;
@@ -1153,7 +1153,7 @@
     color: var(--mobile-muted);
   }
   /* Long reading uses the whole display. Only the body scrolls; navigation stays put. */
-  #method-dialog[open] {
+  #method-dialog:is([open], [data-leaving]) {
     position: fixed;
     inset: 0;
     display: flex;
@@ -1251,7 +1251,7 @@
     height: 22px;
     flex: none;
   }
-  #mobile-more-dialog[open] {
+  #mobile-more-dialog:is([open], [data-leaving]) {
     position: fixed;
     inset: 0 0 0 auto;
     display: flex;
@@ -1271,6 +1271,18 @@
   #mobile-more-dialog::backdrop {
     background: #25262a45;
     backdrop-filter: none;
+  }
+  /* Sheets sink and the drawer slides back the way they arrived (see leaving.js). */
+  .mobile-sheet[data-leaving] {
+    animation: sheet-out 180ms var(--ease-in) forwards;
+  }
+  #mobile-more-dialog[data-leaving] {
+    animation-name: drawer-out;
+  }
+  /* The panel a sheet was showing is hidden in the same step; it stays in place while the sheet leaves. */
+  .mobile-sheet[data-leaving] > [data-leaving] {
+    display: block !important;
+    animation: leaving-hold 180ms;
   }
   #mobile-more-dialog > .dialog-nav {
     padding: max(12px, env(safe-area-inset-top)) 16px 12px;

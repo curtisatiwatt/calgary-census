@@ -17,6 +17,7 @@ import { createCommunityHighlight } from './community-highlight.js';
 import { createContextLayers } from './context-layers.js';
 import { createFirstHint } from './first-hint.js';
 import { glideHighlight } from './glide.js';
+import { watchLeaving } from './leaving.js';
 import {
   INCOME_BINS,
   isNumber,
@@ -1667,6 +1668,7 @@ async function init() {
     applyUrlState(link);
     setReady(true);
     live = true;
+    watchLeaving([...document.querySelectorAll('dialog'), $('groups-panel'), $('layers-panel'), $('search-results')]);
     // A link that already chooses something needs no introduction.
     if (!link.code && !link.groups.length && !link.income && link.view === 'composition') firstHint.show();
     ensureVisibleLayers();

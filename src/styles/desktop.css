@@ -77,7 +77,7 @@
   .app-header > .settings-trigger {
     order: 4;
   }
-  #mobile-more-dialog[open] {
+  #mobile-more-dialog:is([open], [data-leaving]) {
     inset: 0;
     width: min(440px, calc(100vw - 40px));
     max-height: 85dvh;
@@ -708,6 +708,11 @@
     z-index: 2200;
     animation: surface-in var(--motion-surface) var(--ease-out);
     transform-origin: top left;
+  }
+  .viewbar > .groups-panel[data-leaving],
+  .viewbar > .layers-panel[data-leaving] {
+    display: flex !important;
+    animation: surface-out var(--motion-exit) var(--ease-in) forwards;
   }
   .viewbar > .groups-panel > .dialog-nav,
   .viewbar > .layers-panel > .dialog-nav {

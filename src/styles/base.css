@@ -1118,6 +1118,70 @@ dialog[open]::backdrop {
 #method-dialog[open] {
   animation: surface-in var(--motion-surface) var(--ease-out);
 }
+
+/* Exits (see leaving.js). A surface that has just been closed keeps its place for a moment, marked
+   data-leaving, and goes the way it came, a little faster. It takes no input meanwhile. */
+:root {
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-exit: 140ms;
+}
+@keyframes surface-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+/* Something inside a leaving surface that was hidden in the same step stays as it was until the surface is gone. */
+@keyframes leaving-hold {
+  to {
+    visibility: visible;
+  }
+}
+[data-leaving] {
+  pointer-events: none !important;
+}
+dialog[data-leaving] {
+  display: block;
+  z-index: 3000;
+}
+/* A dialog that was modal stays where the browser had centred it. */
+dialog[data-leaving='modal'] {
+  position: fixed;
+  inset-block: 0;
+  max-width: calc(100% - 6px - 2em);
+}
+/* Its dimmed surround would cut out with the dialog; this layer takes the backdrop's look and fades instead. */
+.leaving-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 2999;
+  pointer-events: none;
+  animation: fade-out var(--motion-exit) var(--ease-in) forwards;
+}
+#method-dialog[data-leaving] {
+  animation: surface-out var(--motion-exit) var(--ease-in) forwards;
+}
+.search-results[data-leaving] {
+  display: block !important;
+  animation: fade-out 100ms ease forwards;
+}
 /* Switching theme cross-fades the whole page (see theme.js). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -1587,8 +1651,8 @@ html[data-theme='dark'] #income-control:has(input:checked) {
   font-size: 1rem;
   color: var(--ink);
 }
-#method-dialog[open],
-#mobile-more-dialog[open] {
+#method-dialog:is([open], [data-leaving]),
+#mobile-more-dialog:is([open], [data-leaving]) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
