@@ -16,6 +16,7 @@ import { createMapTooltip } from './map-tooltip.js';
 import { createCommunityHighlight } from './community-highlight.js';
 import { createContextLayers } from './context-layers.js';
 import { createFirstHint } from './first-hint.js';
+import { glideHighlight } from './glide.js';
 import {
   INCOME_BINS,
   isNumber,
@@ -87,6 +88,8 @@ let mobileUI;
 let communitySheet;
 let desktopUI;
 let firstHint;
+// Set once the page is on show: from then on, changes the visitor makes are animated.
+let live = false;
 let observedTextSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
 const labelMeasure = document.createElement('canvas').getContext('2d');
 
@@ -1291,6 +1294,7 @@ function selectView(mode) {
   const current = activeContexts()[0];
   if (current?.map._loaded) syncMaps(current);
   closeTooltips();
+  const previousTab = $(`${state.mode}-tab`);
   state.mode = mode;
   renderDetail();
   renderMobileSummary();
@@ -1301,6 +1305,8 @@ function selectView(mode) {
     $(`${candidate}-tab`).tabIndex = active ? 0 : -1;
     $(`${candidate}-view`).hidden = !active;
   }
+  // The highlight travels to the chosen tab instead of going out in one place and on in another.
+  if (live) glideHighlight(previousTab.parentElement, previousTab, $(`${mode}-tab`));
   $('income-control').hidden = mode !== 'composition';
   $('layers-button').hidden = mode !== 'composition';
   $('transit-legend').hidden = mode !== 'composition' || !state.transit;
@@ -1660,6 +1666,7 @@ async function init() {
     selectCommunity(state.selected, false, false);
     applyUrlState(link);
     setReady(true);
+    live = true;
     // A link that already chooses something needs no introduction.
     if (!link.code && !link.groups.length && !link.income && link.view === 'composition') firstHint.show();
     ensureVisibleLayers();

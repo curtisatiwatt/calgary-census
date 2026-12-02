@@ -1061,6 +1061,27 @@ select,
 .layer-option:active {
   background: var(--grey-93);
 }
+/* The view highlight slides to the tab that was chosen (see glide.js). While it travels the tabs
+   leave their own fill to it; when it lands, the chosen tab's fill is in the same place. */
+.view-tabs.gliding,
+.view-tabs.gliding-measure {
+  position: relative;
+}
+.view-tabs.gliding-measure button {
+  transition: none;
+}
+.view-tabs.gliding button {
+  position: relative;
+  z-index: 1;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  transition: color var(--motion-quick) ease;
+}
+.glide-highlight {
+  position: absolute;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
 
 /* Surfaces arrive with a fade: a small rise for popovers and dialogs, a longer
    one for the sheets and the drawer on a phone. */
