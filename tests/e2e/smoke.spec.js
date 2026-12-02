@@ -326,6 +326,29 @@ test('a closed panel fades out where it stood and is then gone', async ({ page, 
   await expect(page.locator('#groups-button')).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('the camera travels to a searched community and arrives where a link lands', async ({ page }) => {
+  await openMap(page);
+  const place = target => target.locator('#composition-map path[data-community="CRA"]').boundingBox();
+  const frames = eachFrame(
+    page,
+    () =>
+      Math.round(document.querySelector('#composition-map path[data-community="CRA"]').getBoundingClientRect().width),
+    1500,
+  );
+  await page.locator('#search').fill('cranston');
+  await page.locator('#search').press('Enter');
+  // Cranston grows through many sizes on the way instead of changing once.
+  expect(new Set(await frames).size).toBeGreaterThan(5);
+  await expect(page.locator('.map-travelling')).toHaveCount(0);
+  // A link to the same community opens there in one step: both end with the same framing.
+  const linked = await page.context().newPage();
+  await linked.setViewportSize(page.viewportSize());
+  await openMap(linked, 'CRA');
+  const [flown, jumped] = [await place(page), await place(linked)];
+  for (const side of ['x', 'y', 'width', 'height']) expect(Math.abs(flown[side] - jumped[side])).toBeLessThan(1.5);
+  await linked.close();
+});
+
 test('both views share one camera, also when the comparison map is shown again', async ({ page, isMobile }) => {
   await openMap(page, '?groups=chinese');
   // Create the comparison map at the city view, then go back and zoom to a community.
@@ -335,8 +358,15 @@ test('both views share one camera, also when the comparison map is shown again',
   await page.locator('#search').press('Enter');
   await expect(page).toHaveURL(/#BLN/);
   const place = () => page.locator('.map-view:not([hidden]) path[data-community="BLN"]').boundingBox();
-  const zoomed = await place();
-  expect(zoomed.width).toBeGreaterThan(100);
+  // The camera travels to the community: measure once it has arrived and stopped.
+  let zoomed;
+  await expect
+    .poll(async () => {
+      const previous = zoomed;
+      zoomed = await place();
+      return Boolean(previous) && zoomed.width > 100 && previous.x === zoomed.x && previous.width === zoomed.width;
+    })
+    .toBe(true);
   // Leaflet rounds each map's origin to whole pixels, so allow a pixel either way.
   const drift = async () => {
     const box = await place();

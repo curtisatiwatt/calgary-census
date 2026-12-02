@@ -37,6 +37,24 @@ path.leaflet-interactive[data-community] {
     fill-opacity 220ms ease,
     stroke 220ms ease;
 }
+/* While the camera travels to a place, rings and names step back; those of the new view fade in on arrival. */
+.leaflet-donuts-pane,
+.leaflet-labels-pane,
+.leaflet-waterLabels-pane,
+.leaflet-landmarkLabels-pane,
+.leaflet-roadLabels-pane,
+.leaflet-stationLabels-pane {
+  transition: opacity 200ms ease;
+}
+.map-travelling .leaflet-donuts-pane,
+.map-travelling .leaflet-labels-pane,
+.map-travelling .leaflet-waterLabels-pane,
+.map-travelling .leaflet-landmarkLabels-pane,
+.map-travelling .leaflet-roadLabels-pane,
+.map-travelling .leaflet-stationLabels-pane {
+  opacity: 0;
+  transition-duration: 90ms;
+}
 .leaflet-control-attribution {
   font-size: 8px !important;
   background: #ffffffd9 !important;

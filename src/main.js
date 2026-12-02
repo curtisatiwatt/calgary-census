@@ -91,6 +91,7 @@ let desktopUI;
 let firstHint;
 // Set once the page is on show: from then on, changes the visitor makes are animated.
 let live = false;
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let observedTextSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
 const labelMeasure = document.createElement('canvas').getContext('2d');
 
@@ -619,7 +620,12 @@ function createMap(element, groupId = null) {
   });
   map.on('dragstart', () => {
     state.wholeCity = false;
+    endFlight(context);
   });
+  map.on('move', () => {
+    if (context.flight) keepDrawn(context);
+  });
+  map.on('moveend', () => endFlight(context));
   map.on('zoomstart', () => {
     if (!syncing) state.wholeCity = false;
   });
@@ -840,13 +846,72 @@ function fitPadding(map) {
   };
 }
 
-function fitCity() {
+/** Camera moves the visitor asks for travel there once the page is on show, unless they prefer less motion. */
+function cameraTravels() {
+  return live && !prefersReducedMotion.matches;
+}
+
+/** How long a flight may take: a short hop is quick, a trip across the city a little longer, nothing over 0.6s. */
+function travelSeconds(map, center, zoom) {
+  const size = map.getSize();
+  const from = map.project(map.getCenter(), map.getZoom());
+  const distance = from.distanceTo(map.project(center, map.getZoom())) / Math.hypot(size.x, size.y);
+  return Math.min(0.6, 0.3 + 0.1 * distance + 0.06 * Math.abs(zoom - map.getZoom()));
+}
+
+/**
+ * Take a map's camera to `bounds`: in one step, or as a short flight when `travel` is set.
+ * A flight ends with the same events as a jump, so the map's own handlers redraw the overlays.
+ */
+function frameBounds(context, bounds, options, travel) {
+  const map = context.map;
+  if (travel && cameraTravels()) {
+    const padding = L.point(options.paddingTopLeft || [0, 0]).add(options.paddingBottomRight || [0, 0]);
+    const zoom = Math.min(options.maxZoom ?? Infinity, map.getBoundsZoom(bounds, false, padding));
+    const here = map.project(map.getCenter(), map.getZoom());
+    const far =
+      here.distanceTo(map.project(bounds.getCenter(), map.getZoom())) > 2 || Math.abs(zoom - map.getZoom()) > 0.01;
+    if (far) {
+      beginFlight(context);
+      map.flyToBounds(bounds, { ...options, duration: travelSeconds(map, bounds.getCenter(), zoom) });
+      return;
+    }
+  }
+  map.fitBounds(bounds, { ...options, animate: false });
+}
+
+/**
+ * Leaflet only rescales what it had drawn until a flight ends, which leaves bare ground wherever
+ * the camera pulls back or travels on. While a flight lasts, the map is redrawn each time the view
+ * has left what was drawn, and rings and names step back until the ones for the new view arrive.
+ */
+function beginFlight(context) {
+  context.flight = { drawn: context.map.getBounds().pad(0.08), next: performance.now() + 90 };
+  context.map.getContainer().classList.add('map-travelling');
+}
+function keepDrawn(context) {
+  const { map, flight } = context;
+  const now = performance.now();
+  if (now < flight.next || flight.drawn.contains(map.getBounds())) return;
+  map.fire('viewreset');
+  flight.drawn = map.getBounds().pad(0.08);
+  // A redraw is cheap on a laptop and costs several frames on a slow phone, so the next one
+  // waits four times as long as this one took: the flight stays mostly in motion on any device.
+  flight.next = performance.now() + Math.max(90, (performance.now() - now) * 4);
+}
+function endFlight(context) {
+  if (!context.flight) return;
+  context.flight = null;
+  context.map.getContainer().classList.remove('map-travelling');
+}
+
+function fitCity(travel = false) {
   const contexts = activeContexts();
   if (!contexts.length) return;
   closeTooltips();
   syncing = true;
   const first = contexts[0];
-  first.map.fitBounds(first.boundaries.getBounds(), { ...fitPadding(first.map), animate: false });
+  frameBounds(first, first.boundaries.getBounds(), fitPadding(first.map), travel === true);
   syncing = false;
   syncMaps(first);
   state.wholeCity = true;
@@ -859,7 +924,7 @@ function fitCommunity(code, collapse = true) {
   if (!layer) return;
   if (mobile() && collapse) setCollapsed(true);
   syncing = true;
-  contexts[0].map.fitBounds(layer.getBounds(), { ...fitPadding(contexts[0].map), maxZoom: 14, animate: false });
+  frameBounds(contexts[0], layer.getBounds(), { ...fitPadding(contexts[0].map), maxZoom: 14 }, true);
   syncing = false;
   state.wholeCity = false;
   syncMaps(contexts[0]);
@@ -1484,7 +1549,7 @@ function initializeControls() {
     state.compareStart = Number(event.target.value);
     rebuildComparison();
   });
-  $('fit-city').addEventListener('click', fitCity);
+  $('fit-city').addEventListener('click', () => fitCity(true));
   $('zoom-in').addEventListener('click', () => activeContexts()[0]?.map.zoomIn(0.5));
   $('zoom-out').addEventListener('click', () => activeContexts()[0]?.map.zoomOut(0.5));
   $('focus-community').addEventListener('click', () => fitCommunity(state.selected));
