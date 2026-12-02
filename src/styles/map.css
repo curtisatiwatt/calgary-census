@@ -17,6 +17,15 @@
   font-family: inherit;
   background: #edf1e9;
 }
+/* A community takes a moment to change colour when a layer or a group is switched, so the eye can
+   follow which areas became darker. The colours themselves are as before; a hatched "no data"
+   area cannot blend into a colour and simply switches. */
+path.leaflet-interactive[data-community] {
+  transition:
+    fill 220ms ease,
+    fill-opacity 220ms ease,
+    stroke 220ms ease;
+}
 .leaflet-control-attribution {
   font-size: 8px !important;
   background: #ffffffd9 !important;
