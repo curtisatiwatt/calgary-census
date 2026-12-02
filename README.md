@@ -67,6 +67,8 @@ npm run test:e2e
 
 圆角只用四档，取自 `base.css` 的 `--radius-control`（8px，输入框与小控件）、`--radius-tile`（12px，选项块与按钮）、`--radius-card`（16px，浮动卡片与面板）和 `--radius-sheet`（22px，手机上的底部面板与菜单）；色块、条形图这类 2–4px 的细小圆角、品牌标记和手机上的胶囊形控件保持各自的形状。浮在页面之上的面板、搜索结果和提示框共用 `--shadow-raised`，手机上的浮动控件共用 `--mobile-shadow`。相互对照或随选择变化的数字（人口、收入、图例刻度）使用等宽数字；对比视图的翻页条除外，数字变宽会推动两侧的按钮。可滚动的面板、数据说明和电脑端详情在还有内容的一侧边缘渐隐，由样式表里的滚动时间线驱动，不依赖脚本；不支持滚动时间线的浏览器保持原样，系统开启“减少动态效果”时也不显示。
 
+状态之间的切换是连续的，不是一帧换完。关闭的面板、对话框、搜索结果、详情卡和手机底部面板按打开的反方向离场（`--motion-exit` 140ms，手机面板 180–200ms）；关闭本身仍是即时的，`src/leaving.js` 只让它的画面多留一会儿并标上 `data-leaving`，哪些表面离场、怎样离场由样式表决定，所以对话框的版式规则写成 `:is([open], [data-leaving])`，新增对话框时照此写。切换视图时两张地图原位交叉淡入（镜头相同，只有着色在变），导航栏的高亮块滑到被选中的标签（`src/glide.js`）；开关收入底色或在分布对比里翻页时，社区颜色在 220ms 内过渡，色值不变。搜索选中社区、“定位”和“全市”会让镜头飞过去（0.3–0.6 秒，终点与直接跳转相同），途中圆环和地名隐去，并按设备快慢补画地图；打开页面时的链接跳转和键盘在社区之间的移动仍是即时的。系统开启“减少动态效果”时以上全部关闭：样式表里的由同一条规则关闭，脚本里的（离场、高亮滑动、镜头飞行）各自检查该设置，新增脚本动效也要检查。
+
 生产预览默认 <http://localhost:4173>。开发和生产预览都使用 Vite，运行项目只需 Node.js。`dist/` 是自动生成的构建结果，不能在里面修改源码。不要直接双击 HTML 文件。
 
 Vite 使用相对资源路径，兼容 GitHub Pages 的 `/calgary-census/` 子目录。
@@ -105,6 +107,8 @@ Vite 使用相对资源路径，兼容 GitHub Pages 的 `/calgary-census/` 子�
 | `src/community-highlight.js` | 悬停、键盘焦点与选中社区的独立轮廓图层 |
 | `src/map-tooltip.js` | 每张地图唯一的提示框，防止拖动时提示堆叠 |
 | `src/first-hint.js` | 首次访问时地图上的一行提示：何时显示、何时消失、在本机记住 |
+| `src/leaving.js` | 关闭后的离场：让刚关闭的面板或对话框的画面多留一会儿，由样式表淡出 |
+| `src/glide.js` | 视图标签之间滑动的高亮块 |
 | `src/map-utils.js` | 收入分档、搜索、格式化、分享链接解析等纯函数 |
 | `src/population-utils.js` | 人口占比、完整构成、浅色与深色共享色阶、环形图纯函数 |
 | `src/i18n.js` | 中英文字典、带参数的语句（`t('key', { … })`）与语言偏好 |
@@ -127,7 +131,7 @@ Vite 使用相对资源路径，兼容 GitHub Pages 的 `/calgary-census/` 子�
 | `public/data/orientation-landmarks.geojson` | 少量有官方来源的定位地标点 |
 | `public/apple-touch-icon.png` | 添加到 iPhone／iPad 主屏幕时的图标，与标签页图标同一图形 |
 | `public/licenses/leaflet.txt` | Leaflet 许可证 |
-| `tests/*.test.js` | 单元测试（`node --test`）：分档、搜索、分享链接、人口构成、翻译覆盖、主题、语言、提示框、首次提示、轮廓、标注与手机面板 |
+| `tests/*.test.js` | 单元测试（`node --test`）：分档、搜索、分享链接、人口构成、翻译覆盖、主题、语言、提示框、首次提示、离场、标签高亮、轮廓、标注与手机面板 |
 | `tests/e2e/smoke.spec.js`、`playwright.config.js` | 桌面与手机端到端冒烟测试 |
 | `scripts/validate-data.mjs` | 社区与底图指纹、覆盖、坐标、来源与显示点校验 |
 | `scripts/validate-population-data.mjs` | 人口分类、来源、覆盖、取整差异和原华人人数一致性校验 |
